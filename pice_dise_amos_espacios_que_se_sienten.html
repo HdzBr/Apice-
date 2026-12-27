@@ -1,0 +1,1956 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <title>ÁPICE — Estudio de Diseño 3D &amp; Arquitectura Digital</title>
+  <meta name="description" content="ÁPICE: Estudio creativo de diseño 3D, WebGL y arquitectura digital. Diseñamos experiencias que se sienten." />
+
+  <!-- Tipografías Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            grotesk: ['"Space Grotesk"', 'sans-serif'],
+            sans: ['"Inter"', 'sans-serif'],
+          },
+          colors: {
+            vermilion: '#FF2412',
+            electric: '#00A8FF',
+            alabaster: '#EAECEF',
+            obsidian: '#06070A',
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Librerías estables por script clásico (sin importmap ni conflictos de módulos) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+
+  <style>
+    :root {
+      --ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
+      --bg-current: #EAECEF;
+      --ink-current: #0A0A0D;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      overflow-x: clip;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg-current);
+      color: var(--ink-current);
+      font-family: 'Inter', sans-serif;
+      overflow-x: clip;
+      transition: background-color 0.75s var(--ease-expo), color 0.75s var(--ease-expo);
+    }
+
+    /* =============================================
+       PRELOADER CON CUADRITOS
+       ============================================= */
+    #preloader {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: #06070A;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 22px;
+      transition: opacity 0.55s var(--ease-expo), visibility 0.55s var(--ease-expo);
+    }
+    #preloader.is-done {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .loader-grid {
+      display: grid;
+      grid-template-columns: repeat(6, 16px);
+      grid-template-rows: repeat(6, 16px);
+      gap: 5px;
+    }
+    .loader-tile {
+      width: 16px;
+      height: 16px;
+      border-radius: 3px;
+      background: rgba(255, 255, 255, 0.1);
+      transition: transform 0.28s var(--ease-expo), background-color 0.28s ease, opacity 0.35s ease;
+    }
+    .loader-tile.lit {
+      background: #FF2412;
+      transform: scale(1.08);
+      box-shadow: 0 0 12px rgba(255, 36, 18, 0.65);
+    }
+    .loader-tile.fade {
+      opacity: 0;
+      transform: scale(0.45);
+    }
+
+    /* =============================================
+       BARRA DE PROGRESO + HEADER FIJO
+       ============================================= */
+    #scroll-progress {
+      position: fixed;
+      top: 0;
+      left: 0;
+      height: 3px;
+      width: 0%;
+      z-index: 150;
+      background: linear-gradient(90deg, #FF2412 0%, #FF6B4A 50%, #00A8FF 100%);
+      box-shadow: 0 0 10px rgba(255, 36, 18, 0.6);
+    }
+
+    #site-header {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 120;
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      transition: background-color 0.4s ease, color 0.4s ease, border-color 0.4s ease;
+    }
+    #site-header.theme-light {
+      background: rgba(234, 236, 239, 0.78);
+      border-bottom: 1px solid rgba(10, 10, 13, 0.08);
+      color: #0A0A0D;
+    }
+    #site-header.theme-dark {
+      background: rgba(6, 7, 10, 0.78);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      color: #FFFFFF;
+    }
+
+    .nav-link {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      min-height: 44px;
+      padding: 6px 2px;
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 0.86rem;
+      font-weight: 500;
+      letter-spacing: 0.02em;
+    }
+    .nav-link .nav-num {
+      font-size: 0.68rem;
+      opacity: 0.52;
+      font-weight: 600;
+    }
+    .nav-link::after {
+      content: '';
+      position: absolute;
+      left: 0;
+      bottom: 8px;
+      height: 2px;
+      width: 100%;
+      background: #FF2412;
+      transform: scaleX(0);
+      transform-origin: left center;
+      transition: transform 0.35s var(--ease-expo);
+    }
+    .nav-link.active::after,
+    .nav-link:hover::after {
+      transform: scaleX(1);
+    }
+
+    /* Menú móvil desplegable */
+    #mobile-menu {
+      overflow: hidden;
+      max-height: 0;
+      opacity: 0;
+      transition: max-height 0.4s var(--ease-expo), opacity 0.3s ease;
+    }
+    #mobile-menu.open {
+      max-height: 260px;
+      opacity: 1;
+    }
+
+    /* =============================================
+       CANVAS 3D FIJO + CAPAS + ABERRACIÓN SUTIL
+       ============================================= */
+    #webgl-bg {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 15;
+      pointer-events: none;
+    }
+    /* Brillo/bloom sutil en bordes y aberración cromática ligera por CSS */
+    #fx-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 16;
+      pointer-events: none;
+      opacity: 0.35;
+      background:
+        radial-gradient(circle at 80% 25%, rgba(255, 36, 18, 0.14), transparent 45%),
+        radial-gradient(circle at 20% 80%, rgba(0, 168, 255, 0.12), transparent 45%);
+      mix-blend-mode: screen;
+      transition: opacity 0.5s ease;
+    }
+    .layer-behind {
+      position: relative;
+      z-index: 10;
+    }
+    .layer-front {
+      position: relative;
+      z-index: 25;
+    }
+
+    /* =============================================
+       TIPOGRAFÍA, BOTONES & MASK REVEAL
+       ============================================= */
+    .reveal-mask {
+      overflow: hidden;
+      display: block;
+    }
+    .reveal-inner {
+      display: block;
+      transform: translateY(108%);
+      opacity: 0;
+    }
+    .hero-wordmark {
+      font-family: 'Space Grotesk', sans-serif;
+      font-weight: 700;
+      line-height: 0.82;
+      letter-spacing: -0.06em;
+      font-size: clamp(4.2rem, 20vw, 19rem);
+      user-select: none;
+      color: #0A0A0D;
+      text-shadow:
+        -1.5px 0 0 rgba(255, 36, 18, 0.12),
+        1.5px 0 0 rgba(0, 168, 255, 0.12);
+    }
+    .btn-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      min-height: 44px;
+      border-radius: 9999px;
+      font-family: 'Space Grotesk', sans-serif;
+      font-weight: 600;
+      transition: transform 0.25s var(--ease-expo), box-shadow 0.25s ease, background-color 0.25s ease, color 0.25s ease;
+    }
+    .btn-pill:hover {
+      transform: translateY(-2px);
+    }
+    .btn-pill:active {
+      transform: scale(0.97);
+    }
+
+    /* =============================================
+       ACORDEÓN DE SERVICIOS
+       ============================================= */
+    .service-item {
+      border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+      transition: border-color 0.3s ease;
+    }
+    .service-item.open {
+      border-bottom-color: rgba(255, 36, 18, 0.65);
+    }
+    .service-body {
+      max-height: 0;
+      overflow: hidden;
+      opacity: 0;
+      transition: max-height 0.45s var(--ease-expo), opacity 0.35s ease;
+    }
+    .service-item.open .service-body {
+      max-height: 260px;
+      opacity: 1;
+    }
+    .service-plus {
+      transition: color 0.3s ease;
+    }
+    .service-item.open .service-plus {
+      color: #FF2412;
+    }
+
+    /* =============================================
+       TARJETAS TILT, FILTROS & MOSAICO DE PROYECTOS
+       ============================================= */
+    .tilt-card {
+      transform-style: preserve-3d;
+      transition: transform 0.22s ease-out, box-shadow 0.35s ease;
+    }
+    .filter-tab {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 0.78rem;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      min-height: 44px;
+      padding: 0.55rem 1.2rem;
+      border-radius: 9999px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(255, 255, 255, 0.05);
+      color: rgba(255, 255, 255, 0.78);
+      cursor: pointer;
+      transition: all 0.28s var(--ease-expo);
+    }
+    .filter-tab:hover {
+      border-color: rgba(255, 255, 255, 0.5);
+      color: #FFFFFF;
+    }
+    .filter-tab.active {
+      background: #FF2412;
+      border-color: #FF2412;
+      color: #FFFFFF;
+      box-shadow: 0 8px 24px -8px rgba(255, 36, 18, 0.75);
+    }
+
+    .mosaic-card {
+      position: relative;
+      border-radius: 1.25rem;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 28px 70px -20px rgba(0, 0, 0, 0.85);
+      cursor: pointer;
+      background: #0B0D14;
+      transition: transform 0.35s var(--ease-expo), border-color 0.3s ease, box-shadow 0.35s ease;
+    }
+    .mosaic-card:hover {
+      border-color: rgba(255, 255, 255, 0.45);
+      box-shadow: 0 34px 80px -18px rgba(0, 0, 0, 0.92);
+    }
+    .mosaic-img {
+      transition: transform 0.65s var(--ease-expo);
+    }
+    .mosaic-card:hover .mosaic-img {
+      transform: scale(1.06);
+    }
+    .mosaic-card.is-hidden {
+      display: none;
+    }
+    .mosaic-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* =============================================
+       MODAL RESPONSIVO (2 COLS PC / 1 COL MÓVIL)
+       ============================================= */
+    #project-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 200;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+    }
+    #project-modal.is-open {
+      display: flex;
+    }
+    #modal-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(4, 6, 10, 0.86);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      opacity: 0;
+    }
+    #modal-panel {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      max-width: 1060px;
+      max-height: 90dvh;
+      overflow-y: auto;
+      background: #0B0D14;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 1.5rem;
+      color: #FFFFFF;
+      box-shadow: 0 40px 100px -20px rgba(0, 0, 0, 0.95);
+      opacity: 0;
+      transform: translateY(28px) scale(0.97);
+    }
+    .modal-layout {
+      display: flex;
+      flex-direction: column;
+    }
+    .modal-media {
+      position: relative;
+      aspect-ratio: 16 / 10;
+      width: 100%;
+      overflow: hidden;
+      background: #000000;
+    }
+    .modal-content {
+      padding: 1.5rem;
+    }
+    @media (min-width: 1024px) {
+      .modal-layout {
+        display: grid;
+        grid-template-columns: 1.05fr 1fr;
+        min-height: 530px;
+      }
+      .modal-media {
+        aspect-ratio: auto;
+        min-height: 100%;
+      }
+      .modal-content {
+        padding: 2rem 2.25rem;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+      }
+    }
+
+    /* =============================================
+       CONTACTO & CREDENCIAL 3D
+       ============================================= */
+    #contacto {
+      background:
+        radial-gradient(circle at 82% 28%, rgba(255, 59, 20, 0.28), transparent 48%),
+        radial-gradient(circle at 14% 75%, rgba(0, 168, 255, 0.22), transparent 45%),
+        linear-gradient(115deg, #052242 0%, #091326 46%, #8C1B09 82%, #C4280A 100%);
+    }
+    #badge-canvas {
+      width: 100%;
+      height: 500px;
+      display: block;
+      cursor: grab;
+      touch-action: pan-y;
+    }
+    #badge-canvas:active {
+      cursor: grabbing;
+    }
+    #sphere-hotspot {
+      position: absolute;
+      cursor: pointer;
+      z-index: 30;
+    }
+
+    /* =============================================
+       BREAKPOINTS EXPLÍCITOS
+       ============================================= */
+    #inicio {
+      min-height: 100svh;
+    }
+    @media (max-width: 767px) {
+      #projects-grid {
+        grid-template-columns: 1fr;
+      }
+      #badge-canvas {
+        height: 410px;
+      }
+      .hero-wordmark {
+        font-size: clamp(4.2rem, 23vw, 6.8rem);
+      }
+    }
+    @media (min-width: 768px) and (max-width: 1023px) {
+      #projects-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 1.5rem;
+      }
+      #projects-grid .mosaic-card {
+        grid-column: span 1 / span 1 !important;
+        margin-top: 0 !important;
+        aspect-ratio: 4 / 4 !important;
+      }
+      #badge-canvas {
+        height: 440px;
+      }
+      .hero-wordmark {
+        font-size: clamp(7rem, 19vw, 12rem);
+      }
+    }
+    @media (min-width: 1024px) and (max-width: 1279px) {
+      #projects-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 1.75rem;
+      }
+      #projects-grid .mosaic-card {
+        grid-column: span 1 / span 1 !important;
+        margin-top: 0 !important;
+        aspect-ratio: 4 / 5 !important;
+      }
+      #badge-canvas {
+        height: 460px;
+      }
+    }
+    @media (min-width: 1280px) {
+      #badge-canvas {
+        height: 520px;
+      }
+    }
+    @media (hover: none) {
+      .btn-pill:hover,
+      .mosaic-card:hover,
+      .mosaic-card:hover .mosaic-img,
+      .filter-tab:hover {
+        transform: none !important;
+      }
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-[#FF2412] selection:text-white">
+
+  <!-- PRELOADER -->
+  <div id="preloader" aria-label="Cargando ÁPICE">
+    <div class="loader-grid" id="loader-grid"></div>
+    <div class="flex items-center gap-3 text-white font-grotesk tracking-[0.22em] text-xs uppercase">
+      <span class="w-5 h-5 rounded bg-[#FF2412] inline-flex items-center justify-center">
+        <svg class="w-3.5 h-3.5 text-white" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12 1l2.8 7.2L22 11l-7.2 2.8L12 21l-2.8-7.2L2 11l7.2-2.8L12 1z" />
+        </svg>
+      </span>
+      <span>ápice</span>
+      <span class="opacity-45">·</span>
+      <span id="loader-pct" class="tabular-nums text-[#FF2412] font-semibold">0%</span>
+    </div>
+  </div>
+
+  <!-- BARRA DE PROGRESO -->
+  <div id="scroll-progress" aria-hidden="true"></div>
+
+  <!-- CANVAS THREE.JS Y OVERLAY ATMOSFÉRICO -->
+  <canvas id="webgl-bg" aria-hidden="true"></canvas>
+  <div id="fx-overlay" aria-hidden="true"></div>
+
+  <!-- HEADER FIJO -->
+  <header id="site-header" class="theme-light">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-8 h-16 sm:h-[72px] flex items-center justify-between gap-4">
+      <!-- Logo SVG original -->
+      <a href="#inicio" class="flex items-center gap-2.5 shrink-0 group" aria-label="ÁPICE Inicio">
+        <span class="w-8 h-8 rounded-lg bg-[#FF2412] flex items-center justify-center shadow-[0_6px_18px_-4px_rgba(255,36,18,0.65)] transition-transform duration-300 group-hover:rotate-12">
+          <svg class="w-4 h-4 text-white" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 1l2.7 7.3L22 11l-7.3 2.7L12 21l-2.7-7.3L2 11l7.3-2.7L12 1z" />
+          </svg>
+        </span>
+        <span class="font-grotesk font-bold text-lg sm:text-xl tracking-tight">ápice</span>
+      </a>
+
+      <!-- Menú numerado desktop -->
+      <nav class="hidden md:flex items-center gap-9" aria-label="Navegación principal">
+        <a href="#estudio" data-section="estudio" class="nav-link"><span class="nav-num">01</span><span>Estudio</span></a>
+        <a href="#trabajo" data-section="trabajo" class="nav-link"><span class="nav-num">02</span><span>Trabajo</span></a>
+        <a href="#contacto" data-section="contacto" class="nav-link"><span class="nav-num">03</span><span>Contacto</span></a>
+      </nav>
+
+      <!-- Botón píldora + Hamburguesa móvil -->
+      <div class="flex items-center gap-2">
+        <a href="https://wa.me/528331808931" target="_blank" rel="noopener"
+           class="btn-pill bg-[#FF2412] text-white px-4 sm:px-5 py-2 text-xs sm:text-sm hover:bg-[#e01e0e] shadow-[0_8px_22px_-6px_rgba(255,36,18,0.7)] shrink-0">
+          Hablemos
+        </a>
+        <button id="menu-toggle"
+                type="button"
+                aria-label="Abrir menú de navegación"
+                aria-expanded="false"
+                class="md:hidden w-11 h-11 rounded-full border border-current/20 flex items-center justify-center shrink-0">
+          <svg id="menu-icon-open" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" d="M4 7h16M4 12h16M4 17h16" />
+          </svg>
+          <svg id="menu-icon-close" class="w-5 h-5 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" d="M6 6l12 12M18 6L6 18" />
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Menú desplegable móvil -->
+    <nav id="mobile-menu" class="md:hidden border-t border-current/10 px-6" aria-label="Navegación móvil">
+      <div class="py-3 flex flex-col gap-1">
+        <a href="#estudio" data-section="estudio" class="nav-link mobile-nav-link text-base"><span class="nav-num">01</span><span>Estudio</span></a>
+        <a href="#trabajo" data-section="trabajo" class="nav-link mobile-nav-link text-base"><span class="nav-num">02</span><span>Trabajo</span></a>
+        <a href="#contacto" data-section="contacto" class="nav-link mobile-nav-link text-base"><span class="nav-num">03</span><span>Contacto</span></a>
+      </div>
+    </nav>
+  </header>
+
+  <main>
+    <!-- =============================================
+         SECCIÓN 1: HERO (#inicio)
+         ============================================= -->
+    <section id="inicio" class="relative pt-28 sm:pt-32 pb-10 px-4 sm:px-8 flex flex-col justify-between overflow-hidden">
+      <div id="sphere-hotspot"
+           class="left-1/2 top-[46%] -translate-x-1/2 -translate-y-1/2 w-[250px] h-[250px] sm:w-[390px] sm:h-[390px] rounded-full"
+           title="Toca o haz clic para abrir la esfera 3D"></div>
+
+      <div class="max-w-[1440px] mx-auto w-full grid grid-cols-1 md:grid-cols-12 gap-8 items-start layer-front">
+        <div class="md:col-span-6">
+          <h1 class="font-grotesk font-bold text-3xl sm:text-5xl lg:text-[3.4rem] leading-[0.98] tracking-[-0.03em] uppercase text-[#0A0A0D]">
+            <span class="reveal-mask"><span class="reveal-inner hero-reveal">DISEÑAMOS</span></span>
+            <span class="reveal-mask"><span class="reveal-inner hero-reveal">ESPACIOS</span></span>
+            <span class="reveal-mask"><span class="reveal-inner hero-reveal">QUE SE</span></span>
+            <span class="reveal-mask"><span class="reveal-inner hero-reveal">SIENTEN.</span></span>
+          </h1>
+
+          <p class="mt-4 text-sm sm:text-base text-[#0A0A0D]/72 max-w-md hero-fade">
+            Estudio creativo de diseño 3D, WebGL y arquitectura digital para marcas que buscan impacto inmediato.
+          </p>
+
+          <div class="mt-6 flex flex-wrap items-center gap-3 hero-fade">
+            <a href="https://wa.me/528331808931" target="_blank" rel="noopener"
+               class="btn-pill bg-[#0A0A0D] text-white px-6 py-3 text-sm hover:bg-[#FF2412]">
+              Hablemos
+            </a>
+            <a href="#trabajo"
+               class="btn-pill border border-[#0A0A0D]/30 bg-white/45 text-[#0A0A0D] px-6 py-3 text-sm hover:bg-[#0A0A0D] hover:text-white">
+              Ver Trabajo →
+            </a>
+          </div>
+        </div>
+
+        <div class="md:col-span-6 flex flex-row md:flex-col items-start md:items-end justify-between md:justify-start gap-6 hero-fade">
+          <div class="md:text-right">
+            <div class="font-grotesk font-bold text-4xl sm:text-6xl leading-none tracking-tight text-[#0A0A0D]">100%</div>
+            <div class="font-grotesk text-[11px] sm:text-xs font-semibold uppercase tracking-[0.18em] text-[#FF2412] mt-1">Inmersión 3D</div>
+          </div>
+          <div class="md:text-right">
+            <div class="font-grotesk font-bold text-4xl sm:text-6xl leading-none tracking-tight text-[#0A0A0D]">48+</div>
+            <div class="font-grotesk text-[11px] sm:text-xs font-semibold uppercase tracking-[0.18em] text-[#0A0A0D]/60 mt-1">Proyectos entregados</div>
+          </div>
+
+          <button id="toggle-sphere-btn"
+                  type="button"
+                  class="hidden md:inline-flex items-center gap-2 mt-2 px-4 py-2 rounded-full bg-white/80 backdrop-blur border border-[#0A0A0D]/15 text-[11px] font-grotesk font-semibold uppercase tracking-wider text-[#0A0A0D] hover:bg-white transition cursor-pointer">
+            <span class="w-2 h-2 rounded-full bg-[#FF2412]"></span>
+            <span id="sphere-label">Clic en la esfera o scroll para abrir</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="max-w-[1440px] mx-auto w-full mt-24 sm:mt-32 layer-behind">
+        <div class="hero-wordmark text-center md:text-left">ÁPICE</div>
+      </div>
+    </section>
+
+    <!-- =============================================
+         SECCIÓN 2: ESTUDIO / NOSOTROS (#estudio)
+         ============================================= -->
+    <section id="estudio" class="relative py-24 sm:py-36 px-4 sm:px-8 text-white overflow-hidden">
+      <div class="max-w-[1440px] mx-auto">
+        <div class="flex items-center gap-3 font-grotesk text-xs font-semibold tracking-[0.22em] uppercase text-[#FF2412] mb-6 layer-front">
+          <span class="w-7 h-[2px] bg-[#FF2412]"></span>
+          01 / ESTUDIO
+        </div>
+
+        <h2 class="font-grotesk font-bold text-3xl sm:text-5xl lg:text-6xl leading-[1.04] tracking-tight max-w-4xl layer-front">
+          <span class="reveal-mask"><span class="reveal-inner scroll-reveal">Convertimos marcas en</span></span>
+          <span class="reveal-mask"><span class="reveal-inner scroll-reveal">mundos interactivos</span></span>
+          <span class="reveal-mask"><span class="reveal-inner scroll-reveal text-[#FF2412]">que nadie olvida.</span></span>
+        </h2>
+
+        <div class="mt-16 sm:mt-24 grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-14 items-start">
+          <!-- Acordeón con 4 servicios -->
+          <div class="lg:col-span-6 layer-front" id="services-accordion">
+            <div class="service-item open py-6 cursor-pointer" role="button" tabindex="0" aria-expanded="true">
+              <div class="flex items-center justify-between gap-4">
+                <div class="flex items-baseline gap-4 sm:gap-6">
+                  <span class="font-grotesk text-xs sm:text-sm font-semibold text-[#FF2412]">01</span>
+                  <h3 class="font-grotesk text-xl sm:text-2xl lg:text-3xl font-semibold tracking-tight">Arquitectura Digital &amp; WebGL</h3>
+                </div>
+                <span class="service-plus text-2xl sm:text-3xl font-light text-white/60">−</span>
+              </div>
+              <div class="service-body">
+                <p class="pt-4 pl-8 sm:pl-12 text-white/75 text-sm sm:text-base leading-relaxed max-w-lg">
+                  Sitios inmersivos de alto rendimiento en Three.js, iluminación PBR, materiales cromados y coreografías sincronizadas al scroll.
+                </p>
+                <div class="mt-3 ml-8 sm:ml-12 flex flex-wrap gap-2">
+                  <span class="px-3 py-1 rounded-full bg-white/10 text-[11px] font-grotesk uppercase tracking-wider text-sky-300">Scrollytelling 3D</span>
+                  <span class="px-3 py-1 rounded-full bg-white/10 text-[11px] font-grotesk uppercase tracking-wider text-white/80">Shaders propios</span>
+                  <span class="px-3 py-1 rounded-full bg-[#FF2412]/20 text-[11px] font-grotesk uppercase tracking-wider text-[#FF6B4A]">3 — 6 semanas</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="service-item py-6 cursor-pointer" role="button" tabindex="0" aria-expanded="false">
+              <div class="flex items-center justify-between gap-4">
+                <div class="flex items-baseline gap-4 sm:gap-6">
+                  <span class="font-grotesk text-xs sm:text-sm font-semibold text-[#FF2412]">02</span>
+                  <h3 class="font-grotesk text-xl sm:text-2xl lg:text-3xl font-semibold tracking-tight">Branding &amp; Escultura 3D</h3>
+                </div>
+                <span class="service-plus text-2xl sm:text-3xl font-light text-white/60">+</span>
+              </div>
+              <div class="service-body">
+                <p class="pt-4 pl-8 sm:pl-12 text-white/75 text-sm sm:text-base leading-relaxed max-w-lg">
+                  Identidades visuales contundentes, piezas escultóricas digitales y tipografía monumental diseñadas para dominar cualquier formato.
+                </p>
+                <div class="mt-3 ml-8 sm:ml-12 flex flex-wrap gap-2">
+                  <span class="px-3 py-1 rounded-full bg-white/10 text-[11px] font-grotesk uppercase tracking-wider text-sky-300">Manual de marca</span>
+                  <span class="px-3 py-1 rounded-full bg-white/10 text-[11px] font-grotesk uppercase tracking-wider text-white/80">Assets 3D base</span>
+                  <span class="px-3 py-1 rounded-full bg-[#FF2412]/20 text-[11px] font-grotesk uppercase tracking-wider text-[#FF6B4A]">2 — 4 semanas</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="service-item py-6 cursor-pointer" role="button" tabindex="0" aria-expanded="false">
+              <div class="flex items-center justify-between gap-4">
+                <div class="flex items-baseline gap-4 sm:gap-6">
+                  <span class="font-grotesk text-xs sm:text-sm font-semibold text-[#FF2412]">03</span>
+                  <h3 class="font-grotesk text-xl sm:text-2xl lg:text-3xl font-semibold tracking-tight">Dirección de Arte &amp; Motion</h3>
+                </div>
+                <span class="service-plus text-2xl sm:text-3xl font-light text-white/60">+</span>
+              </div>
+              <div class="service-body">
+                <p class="pt-4 pl-8 sm:pl-12 text-white/75 text-sm sm:text-base leading-relaxed max-w-lg">
+                  Animaciones precisas, micro-interacciones reactivas y storytelling visual diseñado para elevar la retención en cada pantalla.
+                </p>
+                <div class="mt-3 ml-8 sm:ml-12 flex flex-wrap gap-2">
+                  <span class="px-3 py-1 rounded-full bg-white/10 text-[11px] font-grotesk uppercase tracking-wider text-sky-300">Motion system</span>
+                  <span class="px-3 py-1 rounded-full bg-white/10 text-[11px] font-grotesk uppercase tracking-wider text-white/80">Transiciones GSAP</span>
+                  <span class="px-3 py-1 rounded-full bg-[#FF2412]/20 text-[11px] font-grotesk uppercase tracking-wider text-[#FF6B4A]">2 — 5 semanas</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="service-item py-6 cursor-pointer" role="button" tabindex="0" aria-expanded="false">
+              <div class="flex items-center justify-between gap-4">
+                <div class="flex items-baseline gap-4 sm:gap-6">
+                  <span class="font-grotesk text-xs sm:text-sm font-semibold text-[#FF2412]">04</span>
+                  <h3 class="font-grotesk text-xl sm:text-2xl lg:text-3xl font-semibold tracking-tight">Espacios &amp; Experiencias Interactivas</h3>
+                </div>
+                <span class="service-plus text-2xl sm:text-3xl font-light text-white/60">+</span>
+              </div>
+              <div class="service-body">
+                <p class="pt-4 pl-8 sm:pl-12 text-white/75 text-sm sm:text-base leading-relaxed max-w-lg">
+                  Showrooms virtuales, galerías de producto y plataformas a medida optimizadas para móvil, tablet y escritorio.
+                </p>
+                <div class="mt-3 ml-8 sm:ml-12 flex flex-wrap gap-2">
+                  <span class="px-3 py-1 rounded-full bg-white/10 text-[11px] font-grotesk uppercase tracking-wider text-sky-300">UX/UI responsivo</span>
+                  <span class="px-3 py-1 rounded-full bg-white/10 text-[11px] font-grotesk uppercase tracking-wider text-white/80">Entrega ágil</span>
+                  <span class="px-3 py-1 rounded-full bg-[#FF2412]/20 text-[11px] font-grotesk uppercase tracking-wider text-[#FF6B4A]">3 — 8 semanas</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 2 tarjetas 3D flotantes (clicables) -->
+          <div class="lg:col-span-6 grid grid-cols-1 sm:grid-cols-2 gap-6 layer-behind">
+            <div class="tilt-card project-trigger cursor-pointer rounded-2xl overflow-hidden border border-white/15 bg-[#101218] shadow-2xl sm:mt-8" data-project="studio-red" role="button" tabindex="0">
+              <div class="aspect-[4/5] relative overflow-hidden">
+                <img class="mosaic-img absolute inset-0 w-full h-full object-cover"
+                     src="https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=900&q=85"
+                     alt="Cromo y Carmesí - Shader Lab"
+                     onerror="this.style.display='none'" />
+                <canvas class="mosaic-canvas" data-art="studio-red"></canvas>
+                <div class="absolute bottom-0 inset-x-0 p-4 bg-gradient-to-t from-black/90 via-black/45 to-transparent">
+                  <span class="text-[10px] font-grotesk uppercase tracking-[0.2em] text-[#FF2412]">Shader Lab</span>
+                  <div class="font-grotesk font-semibold text-base">Cromo &amp; Carmesí</div>
+                  <p class="text-[11px] text-white/70 mt-1">Toca para ver ficha ↗</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="tilt-card project-trigger cursor-pointer rounded-2xl overflow-hidden border border-white/15 bg-[#101218] shadow-2xl" data-project="studio-cyan" role="button" tabindex="0">
+              <div class="aspect-[4/5] relative overflow-hidden">
+                <img class="mosaic-img absolute inset-0 w-full h-full object-cover"
+                     src="https://images.unsplash.com/photo-1635070041078-e363dbe005cb?auto=format&fit=crop&w=900&q=85"
+                     alt="Pulso Eléctrico - Motion 3D"
+                     onerror="this.style.display='none'" />
+                <canvas class="mosaic-canvas" data-art="studio-cyan"></canvas>
+                <div class="absolute bottom-0 inset-x-0 p-4 bg-gradient-to-t from-black/90 via-black/45 to-transparent">
+                  <span class="text-[10px] font-grotesk uppercase tracking-[0.2em] text-[#00A8FF]">Motion 3D</span>
+                  <div class="font-grotesk font-semibold text-base">Pulso Eléctrico</div>
+                  <p class="text-[11px] text-white/70 mt-1">Toca para ver ficha ↗</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =============================================
+         SECCIÓN 3: TRABAJO / PROYECTOS (#trabajo)
+         ============================================= -->
+    <section id="trabajo" class="relative py-24 sm:py-36 px-4 sm:px-8 text-white overflow-hidden">
+      <div class="max-w-[1440px] mx-auto">
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10 sm:mb-12 layer-front">
+          <div>
+            <div class="flex items-center gap-3 font-grotesk text-xs font-semibold tracking-[0.22em] uppercase text-[#00A8FF] mb-5">
+              <span class="w-7 h-[2px] bg-[#00A8FF]"></span>
+              02 / TRABAJO
+            </div>
+            <h2 class="font-grotesk font-bold text-4xl sm:text-6xl tracking-tight leading-none">
+              <span class="reveal-mask"><span class="reveal-inner scroll-reveal">Proyectos</span></span>
+              <span class="reveal-mask"><span class="reveal-inner scroll-reveal">seleccionados</span></span>
+            </h2>
+          </div>
+          <p class="text-white/70 max-w-sm text-sm sm:text-base leading-relaxed">
+            Filtra por disciplina y haz clic en cualquier proyecto para explorar su reto, enfoque creativo, resultados e impacto.
+          </p>
+        </div>
+
+        <!-- Filtros -->
+        <div class="flex flex-wrap items-center gap-2.5 sm:gap-3 mb-12 layer-front" id="project-filters" role="tablist" aria-label="Filtrar proyectos">
+          <button type="button" class="filter-tab active" data-filter="todos" role="tab" aria-selected="true">Todos</button>
+          <button type="button" class="filter-tab" data-filter="branding-3d" role="tab" aria-selected="false">Branding 3D</button>
+          <button type="button" class="filter-tab" data-filter="web-inmersiva" role="tab" aria-selected="false">Web Inmersiva</button>
+          <button type="button" class="filter-tab" data-filter="motion" role="tab" aria-selected="false">Motion</button>
+          <button type="button" class="filter-tab" data-filter="espacios" role="tab" aria-selected="false">Espacios</button>
+        </div>
+
+        <!-- Galería de 6 proyectos con parallax -->
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-6 sm:gap-8 items-start" id="projects-grid">
+          <article class="mosaic-card parallax-tile project-trigger md:col-span-5 aspect-square layer-front" data-speed="-28" data-category="web-inmersiva" data-project="kinetik-pulse" role="button" tabindex="0">
+            <img class="mosaic-img absolute inset-0 w-full h-full object-cover"
+                 src="https://images.unsplash.com/photo-1618556450994-a6a128ef0d9d?auto=format&fit=crop&w=1000&q=85"
+                 alt="Kinetik Pulse — Web Inmersiva"
+                 onerror="this.style.display='none'" />
+            <canvas class="mosaic-canvas" data-art="starburst-red"></canvas>
+            <div class="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent"></div>
+            <div class="absolute bottom-0 inset-x-0 p-6 flex items-end justify-between">
+              <div>
+                <span class="text-[11px] font-grotesk uppercase tracking-[0.18em] text-[#FF6B4A]">Web Inmersiva · 2026</span>
+                <h3 class="font-grotesk text-2xl font-bold mt-0.5">Kinetik Pulse</h3>
+              </div>
+              <span class="w-9 h-9 rounded-full bg-white/15 backdrop-blur flex items-center justify-center">↗</span>
+            </div>
+          </article>
+
+          <article class="mosaic-card parallax-tile project-trigger md:col-span-4 md:mt-16 aspect-[4/5] layer-behind" data-speed="38" data-category="espacios" data-project="monolito" role="button" tabindex="0">
+            <img class="mosaic-img absolute inset-0 w-full h-full object-cover"
+                 src="https://images.unsplash.com/photo-1513694203232-719a280e022f?auto=format&fit=crop&w=1000&q=85"
+                 alt="Monolito — Espacios"
+                 onerror="this.style.display='none'" />
+            <canvas class="mosaic-canvas" data-art="obsidian-chain"></canvas>
+            <div class="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent"></div>
+            <div class="absolute bottom-0 inset-x-0 p-6 flex items-end justify-between">
+              <div>
+                <span class="text-[11px] font-grotesk uppercase tracking-[0.18em] text-[#FF2412]">Espacios · 2026</span>
+                <h3 class="font-grotesk text-2xl font-bold mt-0.5">Monolito</h3>
+              </div>
+              <span class="w-9 h-9 rounded-full bg-white/15 backdrop-blur flex items-center justify-center">↗</span>
+            </div>
+          </article>
+
+          <article class="mosaic-card parallax-tile project-trigger md:col-span-3 md:mt-4 aspect-[3/4] layer-front" data-speed="-18" data-category="branding-3d" data-project="nucleo" role="button" tabindex="0">
+            <img class="mosaic-img absolute inset-0 w-full h-full object-cover"
+                 src="https://images.unsplash.com/photo-1634017839464-5c339ebe3cb4?auto=format&fit=crop&w=900&q=85"
+                 alt="Núcleo — Branding 3D"
+                 onerror="this.style.display='none'" />
+            <canvas class="mosaic-canvas" data-art="crimson-core"></canvas>
+            <div class="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent"></div>
+            <div class="absolute bottom-0 inset-x-0 p-5 flex items-end justify-between">
+              <div>
+                <span class="text-[10px] font-grotesk uppercase tracking-[0.18em] text-white/80">Branding 3D · 2025</span>
+                <h3 class="font-grotesk text-xl font-bold mt-0.5">Núcleo</h3>
+              </div>
+              <span class="w-8 h-8 rounded-full bg-white/15 backdrop-blur flex items-center justify-center text-sm">↗</span>
+            </div>
+          </article>
+
+          <article class="mosaic-card parallax-tile project-trigger md:col-span-4 md:-mt-8 aspect-square layer-front" data-speed="30" data-category="motion" data-project="voltaje" role="button" tabindex="0">
+            <img class="mosaic-img absolute inset-0 w-full h-full object-cover"
+                 src="https://images.unsplash.com/photo-1550684848-fac1c5b4e853?auto=format&fit=crop&w=1000&q=85"
+                 alt="Voltaje — Motion"
+                 onerror="this.style.display='none'" />
+            <canvas class="mosaic-canvas" data-art="cyan-star"></canvas>
+            <div class="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent"></div>
+            <div class="absolute bottom-0 inset-x-0 p-6 flex items-end justify-between">
+              <div>
+                <span class="text-[11px] font-grotesk uppercase tracking-[0.18em] text-[#00A8FF]">Motion · 2025</span>
+                <h3 class="font-grotesk text-2xl font-bold mt-0.5">Voltaje</h3>
+              </div>
+              <span class="w-9 h-9 rounded-full bg-white/15 backdrop-blur flex items-center justify-center">↗</span>
+            </div>
+          </article>
+
+          <article class="mosaic-card parallax-tile project-trigger md:col-span-4 aspect-square layer-behind" data-speed="-24" data-category="espacios" data-project="atrio-cromado" role="button" tabindex="0">
+            <img class="mosaic-img absolute inset-0 w-full h-full object-cover"
+                 src="https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=1000&q=85"
+                 alt="Atrio Cromado — Espacios"
+                 onerror="this.style.display='none'" />
+            <canvas class="mosaic-canvas" data-art="obsidian-chain"></canvas>
+            <div class="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent"></div>
+            <div class="absolute bottom-0 inset-x-0 p-6 flex items-end justify-between">
+              <div>
+                <span class="text-[11px] font-grotesk uppercase tracking-[0.18em] text-[#FF6B4A]">Espacios · 2026</span>
+                <h3 class="font-grotesk text-2xl font-bold mt-0.5">Atrio Cromado</h3>
+              </div>
+              <span class="w-9 h-9 rounded-full bg-white/15 backdrop-blur flex items-center justify-center">↗</span>
+            </div>
+          </article>
+
+          <article class="mosaic-card parallax-tile project-trigger md:col-span-4 aspect-square layer-front" data-speed="22" data-category="web-inmersiva" data-project="horizonte-neural" role="button" tabindex="0">
+            <img class="mosaic-img absolute inset-0 w-full h-full object-cover"
+                 src="https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=1200&q=85"
+                 alt="Horizonte Neural — Web Inmersiva"
+                 onerror="this.style.display='none'" />
+            <canvas class="mosaic-canvas" data-art="electric-grid"></canvas>
+            <div class="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent"></div>
+            <div class="absolute bottom-0 inset-x-0 p-6 flex items-end justify-between">
+              <div>
+                <span class="text-[11px] font-grotesk uppercase tracking-[0.18em] text-[#00A8FF]">Web Inmersiva · 2026</span>
+                <h3 class="font-grotesk text-2xl font-bold mt-0.5">Horizonte Neural</h3>
+              </div>
+              <span class="w-9 h-9 rounded-full bg-white/15 backdrop-blur flex items-center justify-center">↗</span>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- =============================================
+         MODAL DE DETALLE DEL PROYECTO
+         ============================================= -->
+    <div id="project-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" aria-hidden="true">
+      <div id="modal-backdrop"></div>
+      <div id="modal-panel">
+        <div class="modal-layout">
+          <div class="modal-media">
+            <img id="modal-img" src="" alt="" class="w-full h-full object-cover" />
+            <div class="absolute inset-0 bg-gradient-to-t from-[#0B0D14]/90 via-transparent to-black/35"></div>
+            <button id="modal-close"
+                    type="button"
+                    aria-label="Cerrar ventana"
+                    class="absolute top-4 right-4 w-11 h-11 rounded-full bg-black/70 hover:bg-[#FF2412] border border-white/25 text-white flex items-center justify-center text-2xl transition cursor-pointer">
+              ×
+            </button>
+            <div class="absolute bottom-4 left-5 right-5 flex flex-wrap items-center gap-2">
+              <span id="modal-category" class="px-3 py-1 rounded-full bg-[#FF2412] text-white text-[11px] font-grotesk font-semibold uppercase tracking-wider"></span>
+              <span id="modal-year" class="px-3 py-1 rounded-full bg-black/65 backdrop-blur border border-white/20 text-white/90 text-[11px] font-grotesk"></span>
+              <span id="modal-client" class="px-3 py-1 rounded-full bg-black/65 backdrop-blur border border-white/20 text-sky-300 text-[11px] font-grotesk"></span>
+            </div>
+          </div>
+
+          <div class="modal-content">
+            <div>
+              <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-white/10 pb-5">
+                <h3 id="modal-title" class="font-grotesk font-bold text-3xl sm:text-4xl tracking-tight"></h3>
+                <div class="sm:text-right">
+                  <span class="block text-[10px] font-grotesk uppercase tracking-[0.2em] text-white/50">Impacto</span>
+                  <span id="modal-metric" class="font-grotesk font-bold text-xl text-[#00A8FF]"></span>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 gap-4 mt-5 text-sm leading-relaxed">
+                <div>
+                  <h4 class="font-grotesk text-xs font-semibold uppercase tracking-[0.18em] text-[#FF2412] mb-1">Reto</h4>
+                  <p id="modal-challenge" class="text-white/75"></p>
+                </div>
+                <div>
+                  <h4 class="font-grotesk text-xs font-semibold uppercase tracking-[0.18em] text-[#FF2412] mb-1">Enfoque creativo</h4>
+                  <p id="modal-approach" class="text-white/75"></p>
+                </div>
+                <div>
+                  <h4 class="font-grotesk text-xs font-semibold uppercase tracking-[0.18em] text-[#00A8FF] mb-1">Resultado</h4>
+                  <p id="modal-result" class="text-white/75"></p>
+                </div>
+              </div>
+            </div>
+
+            <div class="mt-6 pt-5 border-t border-white/10 flex flex-col gap-4">
+              <div>
+                <span class="block text-[10px] font-grotesk uppercase tracking-[0.2em] text-white/50 mb-2">Entregables</span>
+                <div id="modal-deliverables" class="flex flex-wrap gap-2"></div>
+              </div>
+              <a id="modal-whatsapp"
+                 href="https://wa.me/528331808931"
+                 target="_blank"
+                 rel="noopener"
+                 class="btn-pill w-full bg-[#FF2412] hover:bg-white hover:text-[#0A0A0D] text-white px-6 py-3.5 text-sm shadow-[0_10px_28px_-8px_rgba(255,36,18,0.8)]">
+                Quiero algo similar →
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- =============================================
+         SECCIÓN 4: CONTACTO (#contacto)
+         ============================================= -->
+    <section id="contacto" class="relative pt-24 sm:pt-32 pb-10 px-4 sm:px-8 text-white overflow-hidden">
+      <div class="max-w-[1440px] mx-auto">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+          <div class="lg:col-span-7 layer-front">
+            <div class="flex items-center gap-3 font-grotesk text-xs font-semibold tracking-[0.22em] uppercase text-[#FF6B4A] mb-6">
+              <span class="w-7 h-[2px] bg-[#FF6B4A]"></span>
+              03 / CONTACTO
+            </div>
+
+            <h2 class="font-grotesk font-bold text-4xl sm:text-6xl lg:text-[4.2rem] leading-[0.98] tracking-[-0.03em] uppercase">
+              <span class="reveal-mask"><span class="reveal-inner scroll-reveal">CREEMOS ALGO</span></span>
+              <span class="reveal-mask"><span class="reveal-inner scroll-reveal">QUE LA GENTE</span></span>
+              <span class="reveal-mask"><span class="reveal-inner scroll-reveal text-[#FF6B4A]">QUIERA SENTIR.</span></span>
+            </h2>
+
+            <div class="mt-10 flex flex-wrap items-center gap-4">
+              <a href="https://wa.me/528331808931" target="_blank" rel="noopener"
+                 class="btn-pill bg-white text-[#0A0A0D] hover:bg-[#FF2412] hover:text-white px-7 py-4 text-sm sm:text-base shadow-2xl">
+                Hablar por WhatsApp →
+              </a>
+              <a href="tel:+528331808931"
+                 class="btn-pill border border-white/30 bg-white/10 backdrop-blur text-white hover:bg-white hover:text-[#0A0A0D] px-6 py-4 text-sm sm:text-base">
+                8331808931
+              </a>
+            </div>
+
+            <div class="mt-10 pt-7 border-t border-white/15 flex flex-wrap items-center gap-8 text-sm font-grotesk">
+              <div>
+                <span class="block text-[10px] uppercase tracking-[0.22em] text-white/50 mb-1">Redes sociales</span>
+                <span class="text-white font-semibold tracking-wide">HZB Digital</span>
+              </div>
+              <div>
+                <span class="block text-[10px] uppercase tracking-[0.22em] text-white/50 mb-1">Teléfono directo</span>
+                <a href="tel:+528331808931" class="text-white font-semibold hover:text-[#00A8FF] transition">8331808931</a>
+              </div>
+            </div>
+          </div>
+
+          <div class="lg:col-span-5 flex flex-col items-center layer-front">
+            <canvas id="badge-canvas" aria-label="Credencial 3D colgando de ÁPICE"></canvas>
+            <span class="text-[11px] font-grotesk uppercase tracking-[0.2em] text-white/55 -mt-6 text-center">
+              Mueve el cursor o desliza para balancear
+            </span>
+          </div>
+        </div>
+
+        <footer class="mt-16 pt-8 border-t border-white/15 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs font-grotesk text-white/75 layer-front">
+          <span>Sitio de demostración por HZB Digital</span>
+          <span>© 2026 ÁPICE</span>
+        </footer>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      'use strict';
+
+      if (typeof gsap !== 'undefined' && typeof ScrollTrigger !== 'undefined') {
+        gsap.registerPlugin(ScrollTrigger);
+      }
+
+      // =========================================================================
+      // 1. PRELOADER CON CUADRITOS
+      // =========================================================================
+      const loaderGrid = document.getElementById('loader-grid');
+      const loaderPct = document.getElementById('loader-pct');
+      const preloader = document.getElementById('preloader');
+      const tiles = [];
+
+      for (let i = 0; i < 36; i++) {
+        const t = document.createElement('div');
+        t.className = 'loader-tile';
+        loaderGrid.appendChild(t);
+        tiles.push(t);
+      }
+
+      const order = tiles.map((_, i) => i).sort(() => Math.random() - 0.5);
+      let step = 0;
+
+      const loadInterval = setInterval(() => {
+        for (let k = 0; k < 2 && step < order.length; k++) {
+          tiles[order[step]].classList.add('lit');
+          step++;
+        }
+        loaderPct.textContent = Math.min(100, Math.round((step / order.length) * 100)) + '%';
+
+        if (step >= order.length) {
+          clearInterval(loadInterval);
+          setTimeout(() => {
+            tiles.forEach((tile, idx) => {
+              setTimeout(() => tile.classList.add('fade'), (idx % 6) * 24);
+            });
+            preloader.classList.add('is-done');
+            playHeroIntro();
+          }, 160);
+        }
+      }, 28);
+
+      function playHeroIntro() {
+        if (typeof gsap === 'undefined') {
+          document.querySelectorAll('.hero-reveal').forEach((el) => {
+            el.style.transform = 'translateY(0%)';
+            el.style.opacity = '1';
+          });
+          return;
+        }
+        gsap.to('.hero-reveal', {
+          y: '0%',
+          opacity: 1,
+          duration: 0.9,
+          stagger: 0.08,
+          ease: 'power4.out'
+        });
+        gsap.from('.hero-fade', {
+          y: 18,
+          opacity: 0,
+          duration: 0.8,
+          stagger: 0.07,
+          ease: 'power3.out',
+          delay: 0.1
+        });
+      }
+
+      // =========================================================================
+      // 2. MENÚ MÓVIL DESPLEGABLE
+      // =========================================================================
+      const menuToggle = document.getElementById('menu-toggle');
+      const mobileMenu = document.getElementById('mobile-menu');
+      const iconOpen = document.getElementById('menu-icon-open');
+      const iconClose = document.getElementById('menu-icon-close');
+
+      function setMobileMenu(open) {
+        mobileMenu.classList.toggle('open', open);
+        menuToggle.setAttribute('aria-expanded', String(open));
+        iconOpen.classList.toggle('hidden', open);
+        iconClose.classList.toggle('hidden', !open);
+      }
+
+      menuToggle.addEventListener('click', () => {
+        setMobileMenu(!mobileMenu.classList.contains('open'));
+      });
+      document.querySelectorAll('.mobile-nav-link').forEach((link) => {
+        link.addEventListener('click', () => setMobileMenu(false));
+      });
+
+      // =========================================================================
+      // 3. ACORDEÓN DE SERVICIOS
+      // =========================================================================
+      const serviceItems = document.querySelectorAll('.service-item');
+      serviceItems.forEach((item) => {
+        const toggle = () => {
+          const isOpen = item.classList.contains('open');
+          serviceItems.forEach((el) => {
+            el.classList.remove('open');
+            el.setAttribute('aria-expanded', 'false');
+            const icon = el.querySelector('.service-plus');
+            if (icon) icon.textContent = '+';
+          });
+          if (!isOpen) {
+            item.classList.add('open');
+            item.setAttribute('aria-expanded', 'true');
+            const icon = item.querySelector('.service-plus');
+            if (icon) icon.textContent = '−';
+          }
+        };
+        item.addEventListener('click', toggle);
+        item.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            toggle();
+          }
+        });
+      });
+
+      // =========================================================================
+      // 4. DATOS DE PROYECTOS, FILTROS Y MODAL INTERACTIVO
+      // =========================================================================
+      const PROJECTS_DATA = {
+        'kinetik-pulse': {
+          title: 'Kinetik Pulse',
+          category: 'Web Inmersiva',
+          year: '2026',
+          client: 'Kinetik Labs',
+          metric: '+185% retención',
+          image: 'https://images.unsplash.com/photo-1618556450994-a6a128ef0d9d?auto=format&fit=crop&w=1200&q=85',
+          challenge: 'Transformar el lanzamiento de un dispositivo de audio espacial en una experiencia digital memorable sin sacrificar fluidez en móvil.',
+          approach: 'Diseñamos una narrativa WebGL sincronizada al scroll con geometrías metálicas reactivas, tipografía monumental y transiciones cromáticas.',
+          result: 'El tiempo promedio de sesión se multiplicó casi por tres y las reservas iniciales se agotaron en la primera semana.',
+          deliverables: ['Diseño Web 3D', 'Shaders PBR', 'Scrollytelling GSAP', 'Optimización móvil']
+        },
+        'monolito': {
+          title: 'Monolito',
+          category: 'Espacios',
+          year: '2026',
+          client: 'Galería Monolito',
+          metric: '+140% visitas',
+          image: 'https://images.unsplash.com/photo-1513694203232-719a280e022f?auto=format&fit=crop&w=1200&q=85',
+          challenge: 'Transmitir la monumentalidad y la calma de un espacio arquitectónico brutalista a través de una pantalla.',
+          approach: 'Creamos un recorrido editorial de alto contraste con luz rasante, sombras profundas y composición asimétrica tipo museo.',
+          result: 'Incremento notable en agendamiento de recorridos privados y menciones en publicaciones de arquitectura contemporánea.',
+          deliverables: ['Dirección de arte', 'Render fotorrealista', 'Galería interactiva', 'Sistema tipográfico']
+        },
+        'nucleo': {
+          title: 'Núcleo',
+          category: 'Branding 3D',
+          year: '2025',
+          client: 'Núcleo Studio',
+          metric: '+220% alcance',
+          image: 'https://images.unsplash.com/photo-1634017839464-5c339ebe3cb4?auto=format&fit=crop&w=1200&q=85',
+          challenge: 'Posicionar una firma tecnológica emergente con una identidad visual agresiva, limpia y reconocible en segundos.',
+          approach: 'Construimos una familia de esculturas 3D en cromo y bermellón que funcionan como sistema gráfico modular en digital e impreso.',
+          result: 'La marca duplicó su interacción en redes y cerró tres cuentas corporativas clave durante el trimestre.',
+          deliverables: ['Identidad 3D', 'Key visuals', 'Manual de estilo', 'Motion kit']
+        },
+        'voltaje': {
+          title: 'Voltaje',
+          category: 'Motion',
+          year: '2025',
+          client: 'Voltaje Audio',
+          metric: '3.4x conversión',
+          image: 'https://images.unsplash.com/photo-1550684848-fac1c5b4e853?auto=format&fit=crop&w=1200&q=85',
+          challenge: 'Captar la atención en los primeros 3 segundos de campaña para una nueva serie de eventos electrónicos.',
+          approach: 'Mezclamos iluminación neón cian eléctrico con animaciones de alto ritmo y micro-interacciones táctiles responsivas.',
+          result: 'Récord histórico de registros anticipados y un incremento directo de 3.4x en conversión.',
+          deliverables: ['Piezas motion 3D', 'Landing interactiva', 'Micro-interacciones', 'Dirección cromática']
+        },
+        'atrio-cromado': {
+          title: 'Atrio Cromado',
+          category: 'Espacios',
+          year: '2026',
+          client: 'Grupo Vértice',
+          metric: '+120% consultas',
+          image: 'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=1200&q=85',
+          challenge: 'Presentar un showroom arquitectónico minimalista con una sensación táctil y moderna desde cualquier dispositivo.',
+          approach: 'Combinamos fotografía arquitectónica de alta resolución con capas de profundidad parallax y ficha técnica clara.',
+          result: 'Mayor permanencia de visitantes calificados y un salto directo en solicitudes de cotización.',
+          deliverables: ['Showroom digital', 'Curaduría visual', 'Animaciones parallax', 'Diseño responsivo']
+        },
+        'horizonte-neural': {
+          title: 'Horizonte Neural',
+          category: 'Web Inmersiva',
+          year: '2026',
+          client: 'Horizonte AI',
+          metric: '+160% leads',
+          image: 'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=1400&q=85',
+          challenge: 'Comunicar soluciones complejas de tecnología avanzada con una estética humana, arquitectónica y confiable.',
+          approach: 'Desarrollamos una interfaz modular con profundidad de campo, tarjetas flotantes y transiciones suaves entre luz y oscuridad.',
+          result: 'Aumento notable en solicitudes de demostración y posicionamiento premium en su sector.',
+          deliverables: ['Producto digital', 'UX/UI responsivo', 'Animaciones GSAP', 'Arquitectura visual']
+        },
+        'studio-red': {
+          title: 'Cromo & Carmesí',
+          category: 'Branding 3D',
+          year: '2026',
+          client: 'ÁPICE Shader Lab',
+          metric: '60 FPS estables',
+          image: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=1200&q=85',
+          challenge: 'Explorar reflejos metálicos realistas que reaccionen en tiempo real al cursor y al scroll sin penalizar el rendimiento.',
+          approach: 'Combinamos mapas de entorno equirectangulares procedurales con materiales físicos PBR y luz puntual carmesí.',
+          result: 'Base técnica reutilizable que ahora impulsa nuestras experiencias interactivas más ambiciosas.',
+          deliverables: ['Shaders GLSL', 'Iluminación PBR', 'Control de color', 'Pruebas móviles']
+        },
+        'studio-cyan': {
+          title: 'Pulso Eléctrico',
+          category: 'Motion',
+          year: '2026',
+          client: 'ÁPICE Motion Lab',
+          metric: '< 1.5s carga',
+          image: 'https://images.unsplash.com/photo-1635070041078-e363dbe005cb?auto=format&fit=crop&w=1200&q=85',
+          challenge: 'Sincronizar transiciones atmosféricas de color con físicas de cámara fluidas en pantallas táctiles.',
+          approach: 'Creamos un pipeline ligero con GSAP ScrollTrigger y curvas de easing personalizadas para cada sección.',
+          result: 'Experiencia envolvente instantánea que mantiene fluidez constante tanto en escritorio como en celular.',
+          deliverables: ['Coreografía scroll', 'Efectos atmosféricos', 'Aberración sutil', 'Optimización WebGL']
+        }
+      };
+
+      const modal = document.getElementById('project-modal');
+      const modalBackdrop = document.getElementById('modal-backdrop');
+      const modalPanel = document.getElementById('modal-panel');
+      const modalClose = document.getElementById('modal-close');
+
+      function openProjectModal(projectId) {
+        const data = PROJECTS_DATA[projectId];
+        if (!data) return;
+
+        document.getElementById('modal-img').src = data.image;
+        document.getElementById('modal-img').alt = data.title;
+        document.getElementById('modal-category').textContent = data.category;
+        document.getElementById('modal-year').textContent = data.year;
+        document.getElementById('modal-client').textContent = data.client;
+        document.getElementById('modal-title').textContent = data.title;
+        document.getElementById('modal-metric').textContent = data.metric;
+        document.getElementById('modal-challenge').textContent = data.challenge;
+        document.getElementById('modal-approach').textContent = data.approach;
+        document.getElementById('modal-result').textContent = data.result;
+
+        const delivContainer = document.getElementById('modal-deliverables');
+        delivContainer.innerHTML = '';
+        data.deliverables.forEach((d) => {
+          const tag = document.createElement('span');
+          tag.className = 'px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] font-grotesk text-white/85';
+          tag.textContent = d;
+          delivContainer.appendChild(tag);
+        });
+
+        const waMsg = encodeURIComponent('Hola ÁPICE, vi el proyecto "' + data.title + '" y quiero algo similar para mi marca.');
+        document.getElementById('modal-whatsapp').href = 'https://wa.me/528331808931?text=' + waMsg;
+
+        modal.classList.add('is-open');
+        modal.setAttribute('aria-hidden', 'false');
+        document.body.style.overflow = 'hidden';
+
+        if (typeof gsap !== 'undefined') {
+          gsap.to(modalBackdrop, { opacity: 1, duration: 0.28, ease: 'power2.out' });
+          gsap.to(modalPanel, { opacity: 1, y: 0, scale: 1, duration: 0.4, ease: 'power3.out' });
+        } else {
+          modalBackdrop.style.opacity = '1';
+          modalPanel.style.opacity = '1';
+          modalPanel.style.transform = 'none';
+        }
+      }
+
+      function closeProjectModal() {
+        const finish = () => {
+          modal.classList.remove('is-open');
+          modal.setAttribute('aria-hidden', 'true');
+          document.body.style.overflow = '';
+        };
+        if (typeof gsap !== 'undefined') {
+          gsap.to(modalBackdrop, { opacity: 0, duration: 0.2, ease: 'power2.in' });
+          gsap.to(modalPanel, { opacity: 0, y: 20, scale: 0.97, duration: 0.22, ease: 'power2.in', onComplete: finish });
+        } else {
+          finish();
+        }
+      }
+
+      document.querySelectorAll('.project-trigger').forEach((el) => {
+        el.addEventListener('click', () => openProjectModal(el.dataset.project));
+        el.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            openProjectModal(el.dataset.project);
+          }
+        });
+      });
+
+      modalClose.addEventListener('click', closeProjectModal);
+      modalBackdrop.addEventListener('click', closeProjectModal);
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && modal.classList.contains('is-open')) {
+          closeProjectModal();
+        }
+      });
+
+      // Filtros de categorías
+      const filterTabs = document.querySelectorAll('#project-filters .filter-tab');
+      const projectCards = document.querySelectorAll('#projects-grid .mosaic-card');
+      filterTabs.forEach((tab) => {
+        tab.addEventListener('click', () => {
+          const filter = tab.dataset.filter;
+          filterTabs.forEach((t) => {
+            t.classList.remove('active');
+            t.setAttribute('aria-selected', 'false');
+          });
+          tab.classList.add('active');
+          tab.setAttribute('aria-selected', 'true');
+
+          projectCards.forEach((card) => {
+            const match = filter === 'todos' || card.dataset.category === filter;
+            if (match) {
+              card.classList.remove('is-hidden');
+              if (typeof gsap !== 'undefined') {
+                gsap.fromTo(card, { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.36, ease: 'power3.out' });
+              }
+            } else {
+              card.classList.add('is-hidden');
+            }
+          });
+          if (typeof ScrollTrigger !== 'undefined') ScrollTrigger.refresh();
+        });
+      });
+
+      // Efecto tilt 3D en tarjetas
+      document.querySelectorAll('.tilt-card').forEach((card) => {
+        card.addEventListener('mousemove', (e) => {
+          const r = card.getBoundingClientRect();
+          const x = (e.clientX - r.left) / r.width - 0.5;
+          const y = (e.clientY - r.top) / r.height - 0.5;
+          card.style.transform = 'perspective(900px) rotateY(' + (x * 14) + 'deg) rotateX(' + (-y * 14) + 'deg) translateZ(10px)';
+        });
+        card.addEventListener('mouseleave', () => {
+          card.style.transform = '';
+        });
+      });
+
+      // =========================================================================
+      // 5. ARTE PROCEDURAL 2D DE RESPALDO (ONERROR)
+      // =========================================================================
+      function drawStarburst(ctx, cx, cy, spikes, outerR, innerR, colorA, colorB) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        const grad = ctx.createRadialGradient(-outerR * 0.2, -outerR * 0.2, 8, 0, 0, outerR);
+        grad.addColorStop(0, '#FFFFFF');
+        grad.addColorStop(0.35, colorA);
+        grad.addColorStop(1, colorB);
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        for (let i = 0; i < spikes * 2; i++) {
+          const r = i % 2 === 0 ? outerR : innerR;
+          const angle = (i * Math.PI) / spikes - Math.PI / 2;
+          const x = Math.cos(angle) * r;
+          const y = Math.sin(angle) * r;
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function drawMosaicArt(canvas) {
+        const art = canvas.dataset.art;
+        const w = 640;
+        const h = 640;
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+
+        if (art === 'starburst-red' || art === 'studio-red') {
+          const g = ctx.createLinearGradient(0, 0, w, h);
+          g.addColorStop(0, '#FF2412');
+          g.addColorStop(1, '#3D0703');
+          ctx.fillStyle = g;
+          ctx.fillRect(0, 0, w, h);
+          drawStarburst(ctx, w / 2, h * 0.45, 10, 210, 62, '#E2E8F0', '#0F172A');
+        } else if (art === 'obsidian-chain') {
+          ctx.fillStyle = '#07080B';
+          ctx.fillRect(0, 0, w, h);
+          ctx.strokeStyle = '#E2E8F0';
+          ctx.lineWidth = 22;
+          for (let i = -2; i < 6; i++) {
+            ctx.beginPath();
+            ctx.ellipse(i * 120 + 60, h * 0.45 + (i % 2 ? 22 : -22), 78, 36, -0.35, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+        } else if (art === 'crimson-core') {
+          const g = ctx.createLinearGradient(0, 0, w, h);
+          g.addColorStop(0, '#140507');
+          g.addColorStop(1, '#B91C1C');
+          ctx.fillStyle = g;
+          ctx.fillRect(0, 0, w, h);
+          const sg = ctx.createRadialGradient(w * 0.4, h * 0.35, 15, w * 0.5, h * 0.45, 190);
+          sg.addColorStop(0, '#FFFFFF');
+          sg.addColorStop(0.5, '#FF2412');
+          sg.addColorStop(1, '#0A0A0D');
+          ctx.fillStyle = sg;
+          ctx.beginPath();
+          ctx.arc(w / 2, h * 0.45, 175, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (art === 'cyan-star' || art === 'studio-cyan') {
+          const g = ctx.createLinearGradient(0, 0, w, h);
+          g.addColorStop(0, '#041428');
+          g.addColorStop(1, '#00A8FF');
+          ctx.fillStyle = g;
+          ctx.fillRect(0, 0, w, h);
+          drawStarburst(ctx, w / 2, h * 0.45, 12, 195, 58, '#7DD3FC', '#020617');
+        } else {
+          const g = ctx.createLinearGradient(0, 0, w, h);
+          g.addColorStop(0, '#030816');
+          g.addColorStop(1, '#00A8FF');
+          ctx.fillStyle = g;
+          ctx.fillRect(0, 0, w, h);
+          ctx.strokeStyle = 'rgba(0,168,255,0.45)';
+          ctx.lineWidth = 2;
+          for (let x = 0; x < w; x += 40) {
+            ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+          }
+          for (let y = 0; y < h; y += 40) {
+            ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+          }
+        }
+      }
+      document.querySelectorAll('.mosaic-canvas').forEach(drawMosaicArt);
+
+      // =========================================================================
+      // 6. GSAP SCROLLTRIGGER (PROGRESO, COLORES, NAV ACTIVA, PARALLAX)
+      // =========================================================================
+      const header = document.getElementById('site-header');
+      const navLinks = document.querySelectorAll('.nav-link');
+      const progressBar = document.getElementById('scroll-progress');
+
+      function setActiveNav(id) {
+        navLinks.forEach((l) => l.classList.toggle('active', l.dataset.section === id));
+      }
+
+      if (typeof gsap !== 'undefined' && typeof ScrollTrigger !== 'undefined') {
+        gsap.to(progressBar, {
+          width: '100%',
+          ease: 'none',
+          scrollTrigger: { trigger: document.body, start: 'top top', end: 'bottom bottom', scrub: true }
+        });
+
+        gsap.utils.toArray('.scroll-reveal').forEach((el) => {
+          gsap.to(el, {
+            y: '0%',
+            opacity: 1,
+            duration: 0.9,
+            ease: 'power4.out',
+            scrollTrigger: { trigger: el, start: 'top 88%', once: true }
+          });
+        });
+
+        gsap.utils.toArray('.parallax-tile').forEach((tile) => {
+          const speed = parseFloat(tile.dataset.speed || 0);
+          gsap.to(tile, {
+            y: speed,
+            ease: 'none',
+            scrollTrigger: { trigger: '#trabajo', start: 'top bottom', end: 'bottom top', scrub: true }
+          });
+        });
+
+        ScrollTrigger.create({
+          trigger: '#inicio',
+          start: 'top center',
+          end: 'bottom 45%',
+          onEnter: () => {
+            document.body.style.backgroundColor = '#EAECEF';
+            document.body.style.color = '#0A0A0D';
+            header.classList.add('theme-light');
+            header.classList.remove('theme-dark');
+            setActiveNav('');
+          },
+          onEnterBack: () => {
+            document.body.style.backgroundColor = '#EAECEF';
+            document.body.style.color = '#0A0A0D';
+            header.classList.add('theme-light');
+            header.classList.remove('theme-dark');
+            setActiveNav('');
+          }
+        });
+
+        ScrollTrigger.create({
+          trigger: '#estudio',
+          start: 'top 55%',
+          end: 'bottom 50%',
+          onEnter: () => {
+            document.body.style.backgroundColor = '#06070A';
+            document.body.style.color = '#FFFFFF';
+            header.classList.add('theme-dark');
+            header.classList.remove('theme-light');
+            setActiveNav('estudio');
+          },
+          onEnterBack: () => {
+            document.body.style.backgroundColor = '#06070A';
+            header.classList.add('theme-dark');
+            header.classList.remove('theme-light');
+            setActiveNav('estudio');
+          }
+        });
+
+        ScrollTrigger.create({
+          trigger: '#trabajo',
+          start: 'top 55%',
+          end: 'bottom 50%',
+          onEnter: () => {
+            document.body.style.backgroundColor = '#0B1020';
+            setActiveNav('trabajo');
+          },
+          onEnterBack: () => {
+            document.body.style.backgroundColor = '#0B1020';
+            setActiveNav('trabajo');
+          }
+        });
+
+        ScrollTrigger.create({
+          trigger: '#contacto',
+          start: 'top 55%',
+          end: 'bottom bottom',
+          onEnter: () => setActiveNav('contacto'),
+          onEnterBack: () => setActiveNav('contacto')
+        });
+      }
+
+      // =========================================================================
+      // 7. ENV MAP PROCEDURAL PARA REFLEJOS CROMADOS EN THREE.JS r128
+      // =========================================================================
+      function createChromeEnvMap(renderer) {
+        const c = document.createElement('canvas');
+        c.width = 512;
+        c.height = 256;
+        const ctx = c.getContext('2d');
+
+        const grad = ctx.createLinearGradient(0, 0, 0, 256);
+        grad.addColorStop(0, '#FFFFFF');
+        grad.addColorStop(0.25, '#94A3B8');
+        grad.addColorStop(0.5, '#0F172A');
+        grad.addColorStop(0.75, '#FF2412');
+        grad.addColorStop(1, '#E2E8F0');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 512, 256);
+
+        // Franjas de luz de estudio
+        ctx.fillStyle = 'rgba(255,255,255,0.9)';
+        ctx.fillRect(40, 22, 160, 28);
+        ctx.fillRect(300, 40, 140, 24);
+        ctx.fillStyle = 'rgba(0,168,255,0.65)';
+        ctx.fillRect(140, 140, 220, 18);
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.mapping = THREE.EquirectangularReflectionMapping;
+        const pmrem = new THREE.PMREMGenerator(renderer);
+        const envRT = pmrem.fromEquirectangular(tex);
+        tex.dispose();
+        pmrem.dispose();
+        return envRT.texture;
+      }
+
+      // =========================================================================
+      // 8. ESCENA THREE.JS PRINCIPAL (ESFERA DE CUBOS + ESTRELLA + CADENA 3D)
+      // =========================================================================
+      let manualOpen = false;
+      const sphereLabel = document.getElementById('sphere-label');
+
+      function toggleSphere() {
+        manualOpen = !manualOpen;
+        if (sphereLabel) {
+          sphereLabel.textContent = manualOpen ? 'Clic para cerrar la esfera' : 'Clic en la esfera o scroll para abrir';
+        }
+      }
+
+      const hotspot = document.getElementById('sphere-hotspot');
+      const toggleBtn = document.getElementById('toggle-sphere-btn');
+      if (hotspot) hotspot.addEventListener('click', toggleSphere);
+      if (toggleBtn) toggleBtn.addEventListener('click', toggleSphere);
+
+      function initMainWebGL() {
+        if (typeof THREE === 'undefined') return;
+        const canvas = document.getElementById('webgl-bg');
+        if (!canvas) return;
+
+        let renderer;
+        try {
+          renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
+        } catch (err) {
+          return;
+        }
+
+        const scene = new THREE.Scene();
+        scene.environment = createChromeEnvMap(renderer);
+
+        const camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.1, 100);
+        camera.position.set(0, 0, 10.5);
+
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.15;
+
+        const ambient = new THREE.AmbientLight(0xffffff, 0.65);
+        scene.add(ambient);
+        const keyLight = new THREE.DirectionalLight(0xffffff, 2.2);
+        keyLight.position.set(6, 7, 8);
+        scene.add(keyLight);
+        const accentLight = new THREE.PointLight(0xff2412, 4.0, 26);
+        accentLight.position.set(-5, -2, 6);
+        scene.add(accentLight);
+
+        // Esfera de cubos + estrella cromada central
+        const heroGroup = new THREE.Group();
+        scene.add(heroGroup);
+
+        const starGroup = new THREE.Group();
+        const starMat = new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 1.0, roughness: 0.06, envMapIntensity: 1.8 });
+        const spikeGeo = new THREE.ConeGeometry(0.28, 2.2, 6);
+        spikeGeo.translate(0, 1.1, 0);
+        const dirs = [
+          [1,0,0], [-1,0,0], [0,1,0], [0,-1,0], [0,0,1], [0,0,-1],
+          [1,1,1], [-1,1,1], [1,-1,1], [-1,-1,1], [1,1,-1], [-1,-1,-1]
+        ];
+        dirs.forEach((d) => {
+          const spike = new THREE.Mesh(spikeGeo, starMat);
+          const vec = new THREE.Vector3(d[0], d[1], d[2]).normalize();
+          spike.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), vec);
+          starGroup.add(spike);
+        });
+        starGroup.add(new THREE.Mesh(new THREE.OctahedronGeometry(0.56, 1), starMat));
+        starGroup.scale.set(0.01, 0.01, 0.01);
+        heroGroup.add(starGroup);
+
+        const matBlack = new THREE.MeshStandardMaterial({ color: 0x0e1015, metalness: 0.85, roughness: 0.16 });
+        const matChrome = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 1.0, roughness: 0.09 });
+        const matRed = new THREE.MeshStandardMaterial({ color: 0xff2412, metalness: 0.35, roughness: 0.22, emissive: 0x3a0500 });
+        const cubeMats = [matBlack, matChrome, matRed];
+        const cubeGeo = new THREE.BoxGeometry(0.52, 0.52, 0.52);
+
+        const cubes = [];
+        const totalCubes = 44;
+        const golden = Math.PI * (3 - Math.sqrt(5));
+        for (let i = 0; i < totalCubes; i++) {
+          const y = 1 - (i / (totalCubes - 1)) * 2;
+          const rY = Math.sqrt(1 - y * y);
+          const theta = golden * i;
+          const closedPos = new THREE.Vector3(Math.cos(theta) * rY * 2.15, y * 2.15, Math.sin(theta) * rY * 2.15);
+          const ringAngle = (i / totalCubes) * Math.PI * 2;
+          const ringPos = new THREE.Vector3(Math.cos(ringAngle) * 3.8, Math.sin(ringAngle * 2) * 0.28, Math.sin(ringAngle) * 3.8);
+
+          const mesh = new THREE.Mesh(cubeGeo, cubeMats[i % cubeMats.length]);
+          mesh.position.copy(closedPos);
+          mesh.lookAt(0, 0, 0);
+          heroGroup.add(mesh);
+          cubes.push({ mesh: mesh, closedPos: closedPos, ringPos: ringPos });
+        }
+
+        // Cadena metálica entrelazada 3D
+        const chainGroup = new THREE.Group();
+        scene.add(chainGroup);
+        const chainMat = new THREE.MeshStandardMaterial({
+          color: 0xdbe4ee,
+          metalness: 1.0,
+          roughness: 0.14,
+          envMapIntensity: 1.6,
+          emissive: new THREE.Color(0x000000),
+          emissiveIntensity: 0
+        });
+        const linkGeo = new THREE.TorusGeometry(0.42, 0.125, 14, 28);
+        linkGeo.scale(1.45, 0.88, 1.0);
+
+        const chainCurve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(-8.0, 5.0, 1.2),
+          new THREE.Vector3(-3.1, 1.8, 2.4),
+          new THREE.Vector3(2.8, -1.6, 1.8),
+          new THREE.Vector3(7.2, -4.8, 2.3),
+          new THREE.Vector3(-2.5, -8.5, 2.0),
+          new THREE.Vector3(-6.8, -12.6, 1.5),
+          new THREE.Vector3(1.8, -16.2, 2.2),
+          new THREE.Vector3(7.0, -19.6, 1.8)
+        ]);
+
+        const linkCount = 44;
+        for (let i = 0; i < linkCount; i++) {
+          const u = i / (linkCount - 1);
+          const pt = chainCurve.getPoint(u);
+          const tan = chainCurve.getTangent(u);
+          const link = new THREE.Mesh(linkGeo, chainMat);
+          link.position.copy(pt);
+          link.lookAt(pt.clone().add(tan));
+          link.rotateY(Math.PI / 2);
+          if (i % 2 === 1) link.rotateX(Math.PI / 2);
+          chainGroup.add(link);
+        }
+
+        let mouseX = 0;
+        let mouseY = 0;
+        window.addEventListener('mousemove', (e) => {
+          mouseX = (e.clientX / window.innerWidth) * 2 - 1;
+          mouseY = (e.clientY / window.innerHeight) * 2 - 1;
+        });
+
+        function updateResponsive3D() {
+          const w = window.innerWidth;
+          const h = window.innerHeight;
+          const isMobile = w < 640;
+          const dpr = isMobile ? Math.min(window.devicePixelRatio || 1, 1.5) : Math.min(window.devicePixelRatio || 1, 2);
+
+          camera.aspect = w / h;
+          camera.fov = isMobile ? 52 : (w < 1024 ? 48 : 44);
+          camera.position.z = isMobile ? 12.2 : (w < 1024 ? 11.4 : 10.5);
+          camera.updateProjectionMatrix();
+
+          renderer.setPixelRatio(dpr);
+          renderer.setSize(w, h);
+
+          const heroScale = isMobile ? 0.72 : (w < 1024 ? 0.88 : (w >= 1600 ? 1.12 : 1.0));
+          heroGroup.scale.set(heroScale, heroScale, heroScale);
+          const chainScale = isMobile ? 0.78 : (w < 1024 ? 0.9 : 1.0);
+          chainGroup.scale.set(chainScale, chainScale, chainScale);
+        }
+
+        updateResponsive3D();
+        window.addEventListener('resize', updateResponsive3D);
+        window.addEventListener('orientationchange', () => setTimeout(updateResponsive3D, 150));
+
+        const clock = new THREE.Clock();
+        const redColor = new THREE.Color(0xff2412);
+        const cyanColor = new THREE.Color(0x00a8ff);
+        const blackColor = new THREE.Color(0x000000);
+        let currentOpen = 0;
+
+        function animate() {
+          requestAnimationFrame(animate);
+          const t = clock.getElapsedTime();
+          const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+          const s = window.scrollY / maxScroll;
+
+          const targetOpen = manualOpen ? 1 : Math.min(1, Math.max(0, s * 5.0));
+          currentOpen += (targetOpen - currentOpen) * 0.07;
+
+          const w = window.innerWidth;
+          const heroX = w >= 1280 ? 2.1 : (w >= 1024 ? 1.65 : (w >= 768 ? 1.1 : 0));
+          heroGroup.position.x = heroX + mouseX * 0.25;
+          heroGroup.position.y = (w < 768 ? 0.45 : 0.1) - s * 16.0 - mouseY * 0.18;
+          heroGroup.rotation.y = t * 0.24 + s * 3.8;
+          heroGroup.rotation.x = Math.sin(t * 0.2) * 0.14;
+
+          for (let i = 0; i < cubes.length; i++) {
+            const c = cubes[i];
+            c.mesh.position.lerpVectors(c.closedPos, c.ringPos, currentOpen);
+            c.mesh.rotation.x += 0.004 + currentOpen * 0.008;
+            c.mesh.rotation.y += 0.006;
+          }
+
+          const starScale = Math.max(0.01, currentOpen * 1.18);
+          starGroup.scale.set(starScale, starScale, starScale);
+          starGroup.rotation.y = -t * 0.65;
+          starGroup.rotation.z = t * 0.35;
+
+          chainGroup.position.y = s * 18.2;
+          chainGroup.rotation.z = Math.sin(t * 0.15) * 0.03;
+
+          if (s < 0.30) {
+            accentLight.color.lerp(redColor, 0.08);
+            chainMat.emissive.lerp(blackColor, 0.08);
+            chainMat.emissiveIntensity += (0 - chainMat.emissiveIntensity) * 0.08;
+          } else if (s < 0.62) {
+            accentLight.color.lerp(redColor, 0.08);
+            chainMat.emissive.lerp(redColor, 0.06);
+            chainMat.emissiveIntensity += (0.28 - chainMat.emissiveIntensity) * 0.08;
+          } else {
+            accentLight.color.lerp(cyanColor, 0.08);
+            chainMat.emissive.lerp(cyanColor, 0.08);
+            chainMat.emissiveIntensity += (0.72 - chainMat.emissiveIntensity) * 0.08;
+          }
+
+          renderer.render(scene, camera);
+        }
+        animate();
+      }
+
+      // =========================================================================
+      // 9. CREDENCIAL 3D COLGANTE EN #contacto
+      // =========================================================================
+      function initBadge3D() {
+        if (typeof THREE === 'undefined') return;
+        const canvas = document.getElementById('badge-canvas');
+        if (!canvas) return;
+
+        let renderer;
+        try {
+          renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true });
+        } catch (err) {
+          return;
+        }
+
+        const scene = new THREE.Scene();
+        scene.environment = createChromeEnvMap(renderer);
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+
+        const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 100);
+        camera.position.set(0, -0.4, 7.6);
+
+        const l1 = new THREE.DirectionalLight(0xffffff, 2.2);
+        l1.position.set(4, 6, 6);
+        scene.add(l1);
+        const l2 = new THREE.DirectionalLight(0xff3b14, 1.6);
+        l2.position.set(-4, -2, 4);
+        scene.add(l2);
+
+        const texCanvas = document.createElement('canvas');
+        texCanvas.width = 512;
+        texCanvas.height = 768;
+        const ctx = texCanvas.getContext('2d');
+
+        ctx.fillStyle = '#0B0C10';
+        ctx.fillRect(0, 0, 512, 768);
+        ctx.strokeStyle = 'rgba(255,255,255,0.14)';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(24, 24, 464, 720);
+        ctx.fillStyle = '#000000';
+        ctx.fillRect(206, 44, 100, 18);
+
+        drawStarburst(ctx, 256, 255, 14, 130, 42, '#FF7A3B', '#FF3B14');
+
+        ctx.fillStyle = '#FFFFFF';
+        ctx.textAlign = 'center';
+        ctx.font = 'bold 82px "Space Grotesk", sans-serif';
+        ctx.fillText('ÁPICE', 256, 470);
+
+        ctx.strokeStyle = 'rgba(255,59,20,0.65)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(96, 515);
+        ctx.lineTo(416, 515);
+        ctx.stroke();
+
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = 'bold 42px "Space Grotesk", sans-serif';
+        ctx.fillText('8331808931', 256, 590);
+
+        ctx.fillStyle = 'rgba(255,255,255,0.72)';
+        ctx.font = '600 24px "Space Grotesk", sans-serif';
+        ctx.fillText('HZB Digital', 256, 650);
+
+        const cardTex = new THREE.CanvasTexture(texCanvas);
+        const pivot = new THREE.Group();
+        pivot.position.set(0, 2.75, 0);
+        scene.add(pivot);
+
+        const strap = new THREE.Mesh(
+          new THREE.BoxGeometry(0.42, 2.0, 0.04),
+          new THREE.MeshStandardMaterial({ color: 0x111216, roughness: 0.75, metalness: 0.1 })
+        );
+        strap.position.set(0, -1.0, 0);
+        pivot.add(strap);
+
+        const clip = new THREE.Mesh(
+          new THREE.BoxGeometry(0.54, 0.32, 0.14),
+          new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 1.0, roughness: 0.15 })
+        );
+        clip.position.set(0, -2.02, 0);
+        pivot.add(clip);
+
+        const sideMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.95, roughness: 0.18 });
+        const faceMat = new THREE.MeshStandardMaterial({ map: cardTex, metalness: 0.35, roughness: 0.38 });
+        const badge = new THREE.Mesh(
+          new THREE.BoxGeometry(2.35, 3.52, 0.1),
+          [sideMat, sideMat, sideMat, sideMat, faceMat, faceMat]
+        );
+        badge.position.set(0, -3.78, 0);
+        pivot.add(badge);
+
+        let tz = 0, ty = 0, cz = 0, cy = 0;
+        const move = (clientX) => {
+          const r = canvas.getBoundingClientRect();
+          const nx = (clientX - r.left) / r.width - 0.5;
+          tz = nx * 0.28;
+          ty = nx * 0.95;
+        };
+        canvas.addEventListener('mousemove', (e) => move(e.clientX));
+        canvas.addEventListener('touchmove', (e) => {
+          if (e.touches && e.touches[0]) move(e.touches[0].clientX);
+        }, { passive: true });
+        canvas.addEventListener('mouseleave', () => { tz = 0; ty = 0; });
+
+        function resize() {
+          const w = canvas.clientWidth || 340;
+          const h = canvas.clientHeight || 500;
+          renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+          renderer.setSize(w, h, false);
+          camera.aspect = w / h;
+          camera.position.z = w < 380 ? 8.4 : 7.6;
+          camera.updateProjectionMatrix();
+        }
+        resize();
+        window.addEventListener('resize', resize);
+        window.addEventListener('orientationchange', () => setTimeout(resize, 150));
+
+        const clock = new THREE.Clock();
+        function animate() {
+          requestAnimationFrame(animate);
+          const t = clock.getElapsedTime();
+          cz += (tz - cz) * 0.055;
+          cy += (ty - cy) * 0.055;
+          pivot.rotation.z = Math.sin(t * 1.1) * 0.075 + cz;
+          pivot.rotation.y = Math.sin(t * 0.65) * 0.16 + cy;
+          renderer.render(scene, camera);
+        }
+        animate();
+      }
+
+      initMainWebGL();
+      initBadge3D();
+    })();
+  </script>
+</body>
+</html>
